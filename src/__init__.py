@@ -3,7 +3,6 @@ UFRN - Projeto Neural Regression
 Módulo de Machine Learning para Regressão de Preços Imobiliários
 
 Autor: Cauã Vitor Figueredo Silva
-Matrícula: 20220014216
 """
 
 __version__ = "1.0.0"

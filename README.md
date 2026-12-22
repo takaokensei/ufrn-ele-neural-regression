@@ -29,7 +29,6 @@ class NeuralRegressionProject:
         self.course = "ELE 604 - Artificial Neural Networks"
         self.professor = "Prof. Dr. Allan de Medeiros Martins"
         self.author = "Cauã Vitor Figueredo Silva"
-        self.student_id = "20220014216"
         self.email = "cauavitorfigueredo@gmail.com"
         self.date = "November 2025"
         self.python_version = "3.12"
@@ -703,8 +702,6 @@ pdflatex relatorio_final.tex
 <div align="center">
   
   <strong>Cauã Vitor Figueredo Silva</strong>
-  <br/>
-  <samp>Student ID: 20220014216</samp>
   <br/>
   <samp>Department of Electrical Engineering</samp>
   <br/>

@@ -304,7 +304,6 @@ torch.cuda.is_available()
 ## 📞 CONTATO
 
 **Autor:** Cauã Vitor Figueredo Silva  
-**Matrícula:** 20220014216  
 **Instituição:** UFRN - Departamento de Engenharia Elétrica
 
 ---
