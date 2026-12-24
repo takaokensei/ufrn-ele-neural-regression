@@ -126,12 +126,9 @@ def load_model(checkpoint_path: str = None) -> MLP:
         except:
             pass
     
-    # Avisar apenas se realmente não foi possível carregar
+    # Sem os pesos treinados, o modelo daria preços aleatórios
     if not model_loaded:
-        if st:
-            st.warning("⚠️ Aviso: Checkpoint não contém state_dict válido. Modelo será inicializado aleatoriamente.")
-        else:
-            print("⚠️ Aviso: Checkpoint não contém state_dict válido. Modelo será inicializado aleatoriamente.")
+        raise RuntimeError(f"O checkpoint {checkpoint_path} não tem os pesos do modelo treinado.")
     
     # Colocar em modo eval
     model.eval()

@@ -46,11 +46,6 @@ Aplicação web interativa para demonstração do modelo de regressão neural tr
 ```
 streamlit_app/
 ├── app.py              # Arquivo principal (aplicação centralizada)
-├── pages/              # Páginas da aplicação (não mais usadas - integradas no app.py)
-│   ├── 1_Predicao.py
-│   ├── 2_Metricas.py
-│   ├── 3_Analise.py
-│   └── 4_Dashboard.py
 ├── utils/              # Módulos utilitários
 │   ├── model_loader.py
 │   └── preprocessor.py
@@ -66,11 +61,11 @@ streamlit_app/
 - ✅ Predição interativa de preços
 - ✅ Visualização de métricas de performance
 - ✅ Análise de correlação de features
-- ✅ Dashboard com learning curves e gráficos
+- ✅ Dashboard com as figuras geradas pelo notebook
 
 ## 📝 Notas
 
 - O modelo deve estar em `models/best_model_fold.pth` ou `streamlit_app/assets/model/best_model_fold.pth`
 - A aplicação usa cache para melhor performance
-- Todas as visualizações são interativas (Plotly)
+- Os números e as figuras vêm das saídas do notebook
 

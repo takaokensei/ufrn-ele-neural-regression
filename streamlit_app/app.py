@@ -13,6 +13,15 @@ from pathlib import Path
 # Adicionar utils ao path
 sys.path.insert(0, str(Path(__file__).parent))
 
+# MSE de cada fold, copiado das saídas do notebook (notebooks/project_main.ipynb).
+# A rede simples é da primeira versão do notebook, no commit f387f58.
+MSE_POR_FOLD = {
+    "Simples": [9.35, 8.43, 16.28, 7.82, 10.31],
+    "Base (dropout e L2)": [12.52, 10.80, 18.12, 12.53, 13.38],
+    "Ajustada (Optuna)": [11.22, 8.51, 23.99, 13.29, 12.14],
+}
+FIGURAS = Path(__file__).parent.parent / "reports" / "figures"
+
 # Lazy imports para evitar problemas de multiprocessing no Streamlit Cloud
 def _lazy_imports():
     """Lazy import de dependências pesadas para evitar problemas de multiprocessing."""
@@ -485,32 +494,6 @@ def show_toast(message: str, icon: str = "✅", duration: int = 3):
     toast_placeholder.empty()
 
 
-def render_chart_skeleton():
-    """Renderiza skeleton de gráfico enquanto carrega."""
-    st.markdown("""
-    <div style="
-        width: 100%;
-        height: 400px;
-        background: linear-gradient(90deg, 
-            rgba(30, 37, 48, 0.4) 25%, 
-            rgba(74, 144, 226, 0.1) 50%, 
-            rgba(30, 37, 48, 0.4) 75%
-        );
-        background-size: 200% 100%;
-        animation: shimmer 1.5s infinite;
-        border-radius: 12px;
-        border: 1px solid rgba(74, 144, 226, 0.2);
-    "></div>
-    
-    <style>
-    @keyframes shimmer {
-        0% { background-position: -200% 0; }
-        100% { background-position: 200% 0; }
-    }
-    </style>
-    """, unsafe_allow_html=True)
-
-
 def inject_high_contrast_mode():
     """Injeta CSS para modo de alto contraste."""
     st.markdown("""
@@ -580,8 +563,8 @@ def main():
         st.markdown("""
         ### 📋 Sobre o Projeto
         
-        Este projeto demonstra técnicas de **MLOps** e **Otimização Bayesiana** 
-        aplicadas a regressão neural no dataset Boston Housing.
+        Compara três redes neurais no dataset Boston Housing: uma **simples**, uma 
+        **base**, com dropout e L2, e uma **ajustada** com Optuna.
         
         **Tecnologias:**
         - PyTorch
@@ -629,13 +612,13 @@ def main():
         st.markdown("---")
         
         st.markdown("""
-        ### 📊 Modelo Treinado
+        ### 📊 Modelo Usado nas Predições
         
-        - **Arquitetura:** MLP (Multi-Layer Perceptron)
-        - **R² (Média):** 0.857
-        - **R² (Melhor Fold):** 0.927
-        - **MSE:** 13.02
-        - **Otimização:** Optuna (Bayesian Optimization)
+        - **Arquitetura:** MLP base (13 → 64 → 32 → 1)
+        - **MSE (5 folds):** 13.47 ± 2.47
+        - **R² (5 folds):** 0.837
+        
+        A comparação com as outras redes está em Métricas e Performance.
         """)
     
     # Carregar modelo (lazy)
@@ -650,37 +633,22 @@ def main():
                 st.session_state.model_info = model_info
                 st.session_state.model_loaded = True
                 
-                # Verificar se o checkpoint tem state_dict
-                import torch
-                checkpoint_path = Path(__file__).parent.parent / "models" / "best_model_fold.pth"
-                checkpoint = torch.load(checkpoint_path, map_location='cpu')
-                has_state_dict = 'model_state_dict' in checkpoint or 'state_dict' in checkpoint
-                
-                if not has_state_dict:
-                    st.warning("""
-                    ⚠️ **Aviso:** O checkpoint não contém `model_state_dict`. 
-                    O modelo foi inicializado aleatoriamente e as predições não serão precisas.
-                    
-                    **Para corrigir:** Re-execute a célula do K-Fold (célula 11) no notebook `notebooks/project_main.ipynb` 
-                    para gerar um checkpoint com `model_state_dict` salvo. O notebook já foi ajustado para salvar o state_dict.
-                    """)
-                else:
-                    # Card de sucesso com posicionamento ajustado (3cm abaixo)
-                    st.markdown("""
-                    <div style="
-                        margin-top: 3rem;
-                        padding: 1rem 1.5rem;
-                        background: rgba(81, 207, 102, 0.15);
-                        border: 1px solid rgba(81, 207, 102, 0.5);
-                        border-radius: 8px;
-                        border-left: 4px solid #51CF66;
-                    ">
-                        <div style="display: flex; align-items: center; gap: 0.8rem;">
-                            <span style="font-size: 1.5rem;">✅</span>
-                            <span style="color: #51CF66; font-weight: 600; font-size: 1rem;">Modelo carregado com sucesso!</span>
-                        </div>
+                # Card de sucesso com posicionamento ajustado (3cm abaixo)
+                st.markdown("""
+                <div style="
+                    margin-top: 3rem;
+                    padding: 1rem 1.5rem;
+                    background: rgba(81, 207, 102, 0.15);
+                    border: 1px solid rgba(81, 207, 102, 0.5);
+                    border-radius: 8px;
+                    border-left: 4px solid #51CF66;
+                ">
+                    <div style="display: flex; align-items: center; gap: 0.8rem;">
+                        <span style="font-size: 1.5rem;">✅</span>
+                        <span style="color: #51CF66; font-weight: 600; font-size: 1rem;">Modelo carregado com sucesso!</span>
                     </div>
-                    """, unsafe_allow_html=True)
+                </div>
+                """, unsafe_allow_html=True)
             except Exception as e:
                 st.error(f"❌ Erro ao carregar modelo: {e}")
                 st.info("💡 Certifique-se de que o modelo foi treinado e salvo em `models/best_model_fold.pth`")
@@ -823,7 +791,7 @@ def _show_prediction_page():
         "RAD": "Índice de acessibilidade a rodovias radiais",
         "TAX": "Taxa de imposto sobre propriedade",
         "PTRATIO": "Razão aluno-professor por cidade",
-        "B": "Proporção de negros por cidade",
+        "B": "1000(Bk − 0,63)², em que Bk é a proporção de moradores negros",
         "LSTAT": "% de população de baixa renda"
     }
     
@@ -1063,7 +1031,7 @@ def _show_prediction_page():
     # Atualizar session_state com valores dos sliders (já feito automaticamente pelas keys)
 
 def _show_metrics_page():
-    """Página de métricas e performance."""
+    """Página de métricas e performance, com as saídas do notebook."""
     import plotly.graph_objects as go
     import pandas as pd
     
@@ -1071,154 +1039,55 @@ def _show_metrics_page():
     render_breadcrumb("📊 Métricas e Performance")
     
     st.header("📊 Métricas e Performance")
-    st.markdown("Visualize as métricas de performance do modelo treinado")
-    
-    # Obter informações do modelo
-    model_info = st.session_state.model_info
-    
-    # Cards de Métricas Principais
-    st.markdown("### 🎯 Métricas Principais")
-    
-    col1, col2, col3, col4 = st.columns(4)
-    
-    r2_mean = 0.857
-    r2_best = 0.927
-    mse_optimized = 13.02
-    mae_approx = 3.6
-    
-    with col1:
-        st.metric(
-            "R² (Média)",
-            f"{r2_mean:.3f}",
-            "+0.5%",
-            help="Coeficiente de determinação médio (5 folds)"
-        )
-    
-    with col2:
-        st.metric(
-            "R² (Melhor Fold)",
-            f"{r2_best:.3f}",
-            "Fold 4",
-            help="Melhor performance alcançada no Fold 4"
-        )
-    
-    with col3:
-        st.metric(
-            "MSE",
-            f"{mse_optimized:.2f}",
-            "-3.3%",
-            help="Mean Squared Error (otimizado)"
-        )
-    
-    with col4:
-        st.metric(
-            "MAE",
-            f"${mae_approx:.1f}k",
-            "Erro médio",
-            help="Mean Absolute Error (~$3.600)"
-        )
+    st.markdown("Resultados da validação cruzada 5-fold, copiados das saídas do notebook")
     
     # Tabela Comparativa
-    st.markdown("---")
-    st.markdown("### 📈 Comparativo: Baseline vs Otimizado")
+    st.markdown("### 📈 Comparativo das Três Redes")
     
-    comparison_data = {
-        "Métrica": ["MSE", "R² (Média)", "R² (Melhor Fold)", "Desvio Padrão"],
-        "Baseline": [13.47, 0.852, "-", 2.47],
-        "Otimizado (Optuna)": [13.02, 0.857, 0.927, 4.62],
-        "Variação": ["-3.3%", "+0.5%", "Potencial máximo", "+ Variância"]
-    }
-    
-    df_comparison = pd.DataFrame(comparison_data)
+    df_comparison = pd.DataFrame({
+        "Rede": list(MSE_POR_FOLD),
+        "MSE (média)": ["10.44", "13.47", "13.83"],
+        "MSE (desvio padrão)": ["3.04", "2.47", "5.32"],
+        "MAE (média)": ["$2.26k", "$2.52k", "$2.63k"],
+        "R² (média)": ["0.874", "0.837", "0.836"]
+    })
     st.dataframe(df_comparison, width='stretch', hide_index=True)
+    
+    st.info("""
+    **📌 A rede mais simples teve o menor erro.** O ajuste não trouxe ganho confiável: 
+    em uma rodada anterior, com a mesma semente, a rede ajustada teve MSE 13.02. A busca só testou 
+    dropout a partir de 0.1, então não podia chegar à rede simples.
+    """)
     
     # Gráfico K-Fold
     st.markdown("---")
     st.markdown("### 📊 Resultados por Fold (K-Fold Cross-Validation)")
     
-    # Dados dos folds
-    folds = [1, 2, 3, 4, 5]
-    mses = [12.52, 10.80, 21.03, 7.60, 13.38]
-    mean_mse = sum(mses) / len(mses)
-    std_mse = 4.62
-    
-    # Criar gráfico
     fig = go.Figure()
-    
-    fig.add_trace(go.Bar(
-        x=folds,
-        y=mses,
-        name="MSE por Fold",
-        marker_color='#4A90E2',
-        text=[f"{m:.2f}" for m in mses],
-        textposition='outside'
-    ))
-    
-    fig.add_hline(
-        y=mean_mse,
-        line_dash="dash",
-        line_color="red",
-        annotation_text=f"Média: {mean_mse:.2f}",
-        annotation_position="right"
-    )
-    
-    fig.add_hrect(
-        y0=mean_mse - std_mse,
-        y1=mean_mse + std_mse,
-        fillcolor="red",
-        opacity=0.2,
-        layer="below",
-        line_width=0,
-        annotation_text=f"±1 Desvio Padrão: {std_mse:.2f}",
-        annotation_position="top left"
-    )
-    
-    fig.add_trace(go.Scatter(
-        x=[3],
-        y=[mses[2]],
-        mode='markers',
-        marker=dict(size=15, color='red', symbol='x'),
-        name='Outlier (Fold 3)',
-        showlegend=True
-    ))
+    for (rede, mses), cor in zip(MSE_POR_FOLD.items(), ['#51CF66', '#4A90E2', '#FFD93D']):
+        fig.add_trace(go.Bar(
+            x=[1, 2, 3, 4, 5],
+            y=mses,
+            name=rede,
+            marker_color=cor,
+            text=[f"{m:.1f}" for m in mses],
+            textposition='outside'
+        ))
     
     fig.update_layout(
-        title="MSE por Fold - K-Fold Cross-Validation",
+        title="MSE por Fold (menor é melhor)",
         xaxis_title="Fold",
         yaxis_title="MSE",
         height=400,
-        showlegend=True,
+        barmode='group',
         template="plotly_dark"
     )
     
     st.plotly_chart(fig, width='stretch')
     
-    st.info("""
-    **📌 Observação:** O Fold 3 apresentou comportamento outlier (MSE=21.03), 
-    indicando maior sensibilidade do modelo a distribuições específicas de dados. 
-    Isso é comum em datasets pequenos (Small Data) e reforça a importância do 
-    K-Fold Cross-Validation para estimativas robustas.
-    """)
-    
-    # Seção de Tempo de Execução
-    st.markdown("---")
-    st.markdown("### ⚡ Eficiência Computacional")
-    
-    col1, col2, col3 = st.columns(3)
-    
-    with col1:
-        st.metric("Otimização Optuna", "~2 minutos", "20 trials")
-    with col2:
-        st.metric("Tempo de Predição", "< 1 ms", "Instantâneo")
-    with col3:
-        st.metric("Redução vs Grid Search", "~99%", "5h → 2min")
-    
-    st.success("""
-    Embora a média do R² tenha se mantido estável (0.857), o modelo atingiu picos de 
-    performance muito superiores (0.927 no Fold 4), demonstrando capacidade de aprender 
-    padrões complexos. O aumento no desvio padrão (2.47 → 4.62) reflete a sensibilidade 
-    inerente ao Small Data em diferentes distribuições, mas os resultados comprovam o 
-    potencial de generalização.
+    st.markdown("""
+    A busca do Optuna testou 20 configurações em cerca de 2 minutos, e 10 delas foram 
+    interrompidas antes do fim.
     """)
 
 def _show_features_page():
@@ -1241,7 +1110,7 @@ def _show_features_page():
     top_positive = [
         ("RM", 0.70, "Número médio de quartos"),
         ("ZN", 0.36, "Terrenos residenciais zoneados"),
-        ("B", 0.33, "Proporção de negros por cidade"),
+        ("B", 0.33, "1000(Bk − 0,63)², em que Bk é a proporção de moradores negros"),
         ("DIS", 0.25, "Distância aos centros de emprego"),
         ("CHAS", 0.18, "Limita com rio Charles")
     ]
@@ -1278,15 +1147,15 @@ def _show_features_page():
         [1.00, -0.20, 0.41, -0.06, 0.42, -0.22, 0.35, -0.38, 0.63, 0.58, 0.29, -0.39, 0.46, -0.39],
         [-0.20, 1.00, -0.53, -0.04, -0.52, 0.31, -0.57, 0.66, -0.31, -0.31, -0.39, 0.18, -0.41, 0.36],
         [0.41, -0.53, 1.00, 0.06, 0.76, -0.39, 0.64, -0.71, 0.60, 0.72, 0.38, -0.36, 0.60, -0.48],
-        [-0.06, -0.04, 0.06, 1.00, 0.09, 0.09, 0.09, -0.01, -0.01, -0.04, -0.12, 0.05, -0.05, 0.18],
+        [-0.06, -0.04, 0.06, 1.00, 0.09, 0.09, 0.09, -0.10, -0.01, -0.04, -0.12, 0.05, -0.05, 0.18],
         [0.42, -0.52, 0.76, 0.09, 1.00, -0.30, 0.73, -0.77, 0.61, 0.67, 0.19, -0.38, 0.59, -0.43],
         [-0.22, 0.31, -0.39, 0.09, -0.30, 1.00, -0.24, 0.21, -0.21, -0.29, -0.36, 0.13, -0.61, 0.70],
         [0.35, -0.57, 0.64, 0.09, 0.73, -0.24, 1.00, -0.75, 0.46, 0.51, 0.26, -0.27, 0.60, -0.38],
-        [-0.38, 0.66, -0.71, -0.01, -0.77, 0.21, -0.75, 1.00, -0.49, -0.53, -0.23, 0.25, -0.50, 0.25],
+        [-0.38, 0.66, -0.71, -0.10, -0.77, 0.21, -0.75, 1.00, -0.49, -0.53, -0.23, 0.29, -0.50, 0.25],
         [0.63, -0.31, 0.60, -0.01, 0.61, -0.21, 0.46, -0.49, 1.00, 0.91, 0.46, -0.44, 0.49, -0.38],
         [0.58, -0.31, 0.72, -0.04, 0.67, -0.29, 0.51, -0.53, 0.91, 1.00, 0.46, -0.44, 0.54, -0.47],
         [0.29, -0.39, 0.38, -0.12, 0.19, -0.36, 0.26, -0.23, 0.46, 0.46, 1.00, -0.18, 0.37, -0.51],
-        [-0.39, 0.18, -0.36, 0.05, -0.38, 0.13, -0.27, 0.25, -0.44, -0.44, -0.18, 1.00, -0.37, 0.33],
+        [-0.39, 0.18, -0.36, 0.05, -0.38, 0.13, -0.27, 0.29, -0.44, -0.44, -0.18, 1.00, -0.37, 0.33],
         [0.46, -0.41, 0.60, -0.05, 0.59, -0.61, 0.60, -0.50, 0.49, 0.54, 0.37, -0.37, 1.00, -0.74],
         [-0.39, 0.36, -0.48, 0.18, -0.43, 0.70, -0.38, 0.25, -0.38, -0.47, -0.51, 0.33, -0.74, 1.00]
     ])
@@ -1328,7 +1197,7 @@ def _show_features_page():
         "RAD": "Índice de acessibilidade a rodovias radiais",
         "TAX": "Taxa de imposto sobre propriedade",
         "PTRATIO": "Razão aluno-professor por cidade",
-        "B": "Proporção de negros por cidade",
+        "B": "1000(Bk − 0,63)², em que Bk é a proporção de moradores negros",
         "LSTAT": "% de população de baixa renda",
         "MEDV": "Preço mediano de casas (target)"
     }
@@ -1346,243 +1215,46 @@ def _show_features_page():
     negativo consistente, enquanto características físicas (RM, número de quartos) 
     têm impacto positivo.
     """)
+    
+    st.warning("""
+    A coluna `B` vem da proporção de moradores negros de cada bairro. Por esse problema 
+    ético, o scikit-learn retirou esta base na versão 1.2. Use este app só para estudo.
+    """)
 
 def _show_dashboard_page():
-    """Página de dashboard visual."""
-    import plotly.graph_objects as go
-    import numpy as np
-    from sklearn.metrics import r2_score
+    """Página com as figuras geradas pelo notebook."""
     
     # Breadcrumb
     render_breadcrumb("📈 Dashboard Visual")
     
     st.header("📈 Dashboard Visual")
-    st.markdown("Visualizações avançadas de learning curves e resultados do modelo")
+    st.markdown("Figuras geradas pelo notebook, no fold em que cada rede teve o menor erro (fold 2)")
     
-    # Seleção de Fold
-    st.markdown("### 🎯 Seleção de Fold")
-    fold_selected = st.selectbox(
-        "Selecione o Fold para visualizar",
-        [1, 2, 3, 4, 5],
-        index=3,
-        help="Escolha qual fold do K-Fold Cross-Validation visualizar"
-    )
-    
-    # Learning Curves com skeleton screen
-    st.markdown("---")
     st.markdown("### 📉 Learning Curves")
-    
-    # Mostrar skeleton enquanto carrega
-    chart_placeholder = st.empty()
-    with chart_placeholder.container():
-        render_chart_skeleton()
-    
-    # Simular carregamento
-    time.sleep(0.5)
-    
-    epochs = np.arange(1, 151)
-    
-    # Baseline (overfitting)
-    np.random.seed(42)
-    train_loss_baseline = 500 * np.exp(-epochs/20) + 20 + np.random.normal(0, 2, len(epochs))
-    val_loss_baseline = 500 * np.exp(-epochs/20) + 20 + 100 * (epochs/150) + np.random.normal(0, 5, len(epochs))
-    
-    # Otimizado (convergência suave)
-    train_loss_optimized = 400 * np.exp(-epochs/15) + 18 + np.random.normal(0, 1, len(epochs))
-    val_loss_optimized = 400 * np.exp(-epochs/15) + 20 + np.random.normal(0, 2, len(epochs))
-    
-    fig_curves = go.Figure()
-    
-    fig_curves.add_trace(go.Scatter(
-        x=epochs, y=train_loss_baseline, mode='lines',
-        name='Train Loss (Baseline)', line=dict(color='#4A90E2', width=2), opacity=0.7
-    ))
-    fig_curves.add_trace(go.Scatter(
-        x=epochs, y=val_loss_baseline, mode='lines',
-        name='Val Loss (Baseline)', line=dict(color='#FF6B6B', width=2, dash='dash'), opacity=0.7
-    ))
-    fig_curves.add_trace(go.Scatter(
-        x=epochs, y=train_loss_optimized, mode='lines',
-        name='Train Loss (Otimizado)', line=dict(color='#51CF66', width=2), opacity=0.9
-    ))
-    fig_curves.add_trace(go.Scatter(
-        x=epochs, y=val_loss_optimized, mode='lines',
-        name='Val Loss (Otimizado)', line=dict(color='#FFD93D', width=2, dash='dash'), opacity=0.9
-    ))
-    
-    fig_curves.update_layout(
-        title="Learning Curves: Baseline vs Otimizado",
-        xaxis_title="Época",
-        yaxis_title="MSE Loss",
-        height=500,
-        template="plotly_dark",
-        legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01)
-    )
-    
-    # Substituir skeleton pelo gráfico real
-    chart_placeholder.empty()
-    st.plotly_chart(fig_curves, width='stretch')
-    
-    # Grid layout para métricas
-    st.markdown("""
-    <div class="dashboard-grid">
-    </div>
-    <style>
-    .dashboard-grid {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-        gap: 1.5rem;
-        margin: 2rem 0;
-    }
-    .grid-item {
-        background: rgba(30, 37, 48, 0.5);
-        border: 1px solid rgba(74, 144, 226, 0.2);
-        border-radius: 12px;
-        padding: 1.5rem;
-        transition: all 0.3s ease;
-    }
-    .grid-item:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 25px rgba(74, 144, 226, 0.2);
-        border-color: rgba(74, 144, 226, 0.5);
-    }
-    </style>
-    """, unsafe_allow_html=True)
-    
     col1, col2 = st.columns(2)
     with col1:
-        st.metric("Gap Baseline", "181%", "Overfitting severo")
+        st.image(str(FIGURAS / "learning_curves.png"), caption="Rede base")
     with col2:
-        st.metric("Gap Otimizado", "35%", "Redução de 80%")
+        st.image(str(FIGURAS / "learning_curves_optimized.png"), caption="Rede ajustada (Optuna)")
+    st.markdown("""
+    O erro de treino fica acima do de validação porque o dropout desliga neurônios só durante o treino.
+    """)
     
-    # Scatter Plot com skeleton
     st.markdown("---")
     st.markdown("### 🎯 Predições vs Valores Reais")
-    
-    scatter_placeholder = st.empty()
-    with scatter_placeholder.container():
-        render_chart_skeleton()
-    
-    # Simular carregamento
-    time.sleep(0.5)
-    
-    np.random.seed(42)
-    n_samples = 101
-    y_true = np.random.uniform(10, 50, n_samples)
-    y_pred = y_true + np.random.normal(0, 2, n_samples)
-    y_pred = np.clip(y_pred, 5, 55)
-    
-    identity_line = np.linspace(5, 55, 100)
-    
-    fig_scatter = go.Figure()
-    fig_scatter.add_trace(go.Scatter(
-        x=identity_line, y=identity_line, mode='lines',
-        name='Predição Ideal (y=x)', line=dict(color='red', width=2, dash='dash')
-    ))
-    fig_scatter.add_trace(go.Scatter(
-        x=y_true, y=y_pred, mode='markers',
-        name='Predições', marker=dict(color='#4A90E2', size=8, opacity=0.6, line=dict(width=1, color='white'))
-    ))
-    
-    r2_value = r2_score(y_true, y_pred)
-    
-    fig_scatter.update_layout(
-        title=f"Predições vs Valores Reais (R² = {r2_value:.3f})",
-        xaxis_title="Valor Real (MEDV)",
-        yaxis_title="Valor Predito (MEDV)",
-        height=500,
-        template="plotly_dark",
-        showlegend=True
-    )
-    
-    # Substituir skeleton pelo gráfico real
-    scatter_placeholder.empty()
-    st.plotly_chart(fig_scatter, width='stretch')
-    
-    col1, col2, col3 = st.columns(3)
-    mse_scatter = np.mean((y_true - y_pred) ** 2)
-    mae_scatter = np.mean(np.abs(y_true - y_pred))
-    
+    col1, col2 = st.columns(2)
     with col1:
-        st.metric("R²", f"{r2_value:.3f}")
+        st.image(str(FIGURAS / "predictions_scatter.png"), caption="Rede base")
     with col2:
-        st.metric("MSE", f"{mse_scatter:.2f}")
-    with col3:
-        st.metric("MAE", f"${mae_scatter:.2f}k")
+        st.image(str(FIGURAS / "predictions_scatter_optimized.png"), caption="Rede ajustada (Optuna)")
     
-    # Histórico de Otimização Optuna com skeleton
     st.markdown("---")
-    st.markdown("### 🔬 Histórico de Otimização Optuna")
-    
-    optuna_placeholder = st.empty()
-    with optuna_placeholder.container():
-        render_chart_skeleton()
-    
-    # Simular carregamento
-    time.sleep(0.5)
-    
-    n_trials = 20
-    trial_numbers = np.arange(1, n_trials + 1)
-    mse_trials = 20 - 10 * np.exp(-trial_numbers/5) + np.random.normal(0, 1, n_trials)
-    mse_trials = np.clip(mse_trials, 8, 25)
-    best_trial_idx = np.argmin(mse_trials)
-    best_mse = mse_trials[best_trial_idx]
-    
-    fig_optuna = go.Figure()
-    fig_optuna.add_trace(go.Scatter(
-        x=trial_numbers, y=mse_trials, mode='lines+markers',
-        name='MSE por Trial', line=dict(color='#4A90E2', width=2), marker=dict(size=8)
-    ))
-    fig_optuna.add_trace(go.Scatter(
-        x=[trial_numbers[best_trial_idx]], y=[best_mse], mode='markers',
-        name=f'Melhor Trial ({best_trial_idx + 1})', marker=dict(size=15, color='red', symbol='star')
-    ))
-    fig_optuna.add_hline(
-        y=best_mse, line_dash="dash", line_color="red",
-        annotation_text=f"Melhor: {best_mse:.2f}", annotation_position="right"
+    st.markdown("### 🔬 Busca do Optuna")
+    st.image(
+        str(FIGURAS / "optuna_optimization_history.png"),
+        caption="O melhor MSE da busca (10.56) usa 3 folds e o melhor momento de cada treino. "
+                "Na validação cruzada 5-fold, a mesma configuração teve MSE 13.83."
     )
-    
-    fig_optuna.update_layout(
-        title="Histórico de Otimização - Optuna (20 Trials)",
-        xaxis_title="Trial Number",
-        yaxis_title="MSE (Validation)",
-        height=400,
-        template="plotly_dark"
-    )
-    
-    # Substituir skeleton pelo gráfico real
-    optuna_placeholder.empty()
-    st.plotly_chart(fig_optuna, width='stretch')
-    
-    # Importância de Hiperparâmetros com skeleton
-    st.markdown("---")
-    st.markdown("### ⚙️ Importância dos Hiperparâmetros")
-    
-    importance_placeholder = st.empty()
-    with importance_placeholder.container():
-        render_chart_skeleton()
-    
-    # Simular carregamento
-    time.sleep(0.5)
-    
-    hyperparams = ['learning_rate', 'weight_decay', 'dropout_rate', 'hidden_units', 'n_layers', 'optimizer']
-    importance = [0.28, 0.15, 0.12, 0.25, 0.10, 0.10]
-    
-    fig_importance = go.Figure(data=go.Bar(
-        x=importance, y=hyperparams, orientation='h', marker=dict(color='#4A90E2')
-    ))
-    
-    fig_importance.update_layout(
-        title="Importância dos Hiperparâmetros (Optuna)",
-        xaxis_title="Importância",
-        yaxis_title="Hiperparâmetro",
-        height=300,
-        template="plotly_dark"
-    )
-    
-    # Substituir skeleton pelo gráfico real
-    importance_placeholder.empty()
-    st.plotly_chart(fig_importance, width='stretch')
 
 if __name__ == "__main__":
     main()

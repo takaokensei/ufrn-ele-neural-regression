@@ -6,6 +6,8 @@ torch>=2.0.0
 numpy>=1.24.0
 pandas>=2.0.0
 scikit-learn>=1.3.0
+matplotlib>=3.7.0  # importado pelo pacote src
+seaborn>=0.12.0    # importado pelo pacote src
 
 # Streamlit e visualizações
 streamlit>=1.28.0
