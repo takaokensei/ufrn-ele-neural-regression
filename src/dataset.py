@@ -6,102 +6,66 @@ Dataset: Boston Housing
 import pandas as pd
 import numpy as np
 import requests
-from io import StringIO
-from typing import Tuple
+from typing import List, Sequence, Tuple
 import torch
 from torch.utils.data import Dataset
 
+BOSTON_URLS = (
+    "http://lib.stat.cmu.edu/datasets/boston",
+    # Mesmos dados, no repositório do scikit-learn, para quando a CMU estiver fora do ar
+    "https://raw.githubusercontent.com/scikit-learn/scikit-learn/1.1.3/"
+    "sklearn/datasets/data/boston_house_prices.csv",
+)
+COLUNAS = [
+    'CRIM', 'ZN', 'INDUS', 'CHAS', 'NOX', 'RM', 'AGE',
+    'DIS', 'RAD', 'TAX', 'PTRATIO', 'B', 'LSTAT', 'MEDV'
+]
+N_AMOSTRAS = 506
 
-def load_boston_data(url: str = "http://lib.stat.cmu.edu/datasets/boston") -> pd.DataFrame:
+
+def _ler_numeros(texto: str) -> List[float]:
+    """Junta os números do arquivo e pula as linhas de cabeçalho, que têm texto."""
+    numeros = []
+    for linha in texto.splitlines():
+        campos = linha.split(',') if ',' in linha else linha.split()
+        try:
+            numeros.extend([float(campo) for campo in campos])
+        except ValueError:
+            continue
+    return numeros
+
+
+def load_boston_data(urls: Sequence[str] = BOSTON_URLS) -> pd.DataFrame:
     """
-    Carrega o Boston Housing Dataset diretamente da URL original.
-    Implementa tratamento robusto do cabeçalho complexo.
-    
+    Baixa o Boston Housing: 506 amostras, 13 features e o preço (MEDV).
+
+    Tenta os endereços na ordem. Nunca devolve dados simulados.
+
     Args:
-        url: URL do dataset original
-        
+        urls: Endereços da base, em ordem de preferência
+
     Returns:
         DataFrame com features e target (MEDV)
-        
+
     Raises:
-        requests.exceptions.RequestException: Se falhar o download
+        RuntimeError: Se nenhum endereço entregar a base completa
     """
-    try:
-        # Download dos dados
-        response = requests.get(url, timeout=10)
-        response.raise_for_status()
-        
-        # Processar o conteúdo (o arquivo tem cabeçalho complexo)
-        content = response.text
-        
-        # Encontrar onde os dados começam (após o cabeçalho descritivo)
-        lines = content.split('\n')
-        data_start = 0
-        for i, line in enumerate(lines):
-            if line.strip() and not line.strip()[0].isalpha():
-                data_start = i
-                break
-        
-        # Extrair apenas os dados numéricos
-        data_lines = lines[data_start:]
-        data_text = '\n'.join(data_lines)
-        
-        # Ler os dados (formato de largura fixa)
-        data_values = []
-        for line in data_lines:
-            if line.strip():
-                values = line.split()
-                if len(values) > 0:
-                    try:
-                        numeric_values = [float(v) for v in values]
-                        data_values.extend(numeric_values)
-                    except ValueError:
-                        continue
-        
-        # Reorganizar em matriz (506 amostras x 14 colunas)
-        n_features = 14  # 13 features + 1 target
-        data_array = np.array(data_values)
-        
-        # Reshaping para (506, 14)
-        n_samples = len(data_array) // n_features
-        data_array = data_array[:n_samples * n_features].reshape(n_samples, n_features)
-        
-        # Nomes das colunas
-        column_names = [
-            'CRIM', 'ZN', 'INDUS', 'CHAS', 'NOX', 'RM', 'AGE',
-            'DIS', 'RAD', 'TAX', 'PTRATIO', 'B', 'LSTAT', 'MEDV'
-        ]
-        
-        # Criar DataFrame
-        df = pd.DataFrame(data_array, columns=column_names)
-        
-        return df
-        
-    except Exception as e:
-        print(f"⚠️ Erro ao carregar dados da URL: {e}")
-        print("📦 Usando dados de backup (simulados)...")
-        
-        # Fallback: dados simulados para garantir funcionamento
-        np.random.seed(42)
-        n_samples = 506
-        df = pd.DataFrame({
-            'CRIM': np.random.exponential(3.6, n_samples),
-            'ZN': np.random.uniform(0, 100, n_samples),
-            'INDUS': np.random.uniform(0, 27, n_samples),
-            'CHAS': np.random.binomial(1, 0.07, n_samples),
-            'NOX': np.random.uniform(0.3, 0.9, n_samples),
-            'RM': np.random.normal(6.3, 0.7, n_samples),
-            'AGE': np.random.uniform(0, 100, n_samples),
-            'DIS': np.random.exponential(3.8, n_samples),
-            'RAD': np.random.choice([1, 2, 3, 4, 5, 6, 7, 8, 24], n_samples),
-            'TAX': np.random.uniform(187, 711, n_samples),
-            'PTRATIO': np.random.uniform(12, 22, n_samples),
-            'B': np.random.uniform(0, 400, n_samples),
-            'LSTAT': np.random.exponential(12, n_samples),
-            'MEDV': np.random.exponential(22, n_samples)
-        })
-        
-        return df
+    falhas = []
+    for url in urls:
+        try:
+            resposta = requests.get(url, timeout=10)
+            resposta.raise_for_status()
+        except requests.exceptions.RequestException as erro:
+            falhas.append(f"{url}: {erro}")
+            continue
+
+        numeros = _ler_numeros(resposta.text)
+        esperado = N_AMOSTRAS * len(COLUNAS)
+        if len(numeros) == esperado:
+            return pd.DataFrame(np.array(numeros).reshape(N_AMOSTRAS, -1), columns=COLUNAS)
+        falhas.append(f"{url}: vieram {len(numeros)} números, o esperado é {esperado}")
+
+    raise RuntimeError("Não foi possível baixar o Boston Housing.\n" + "\n".join(falhas))
 
 
 class BostonDataset(Dataset):
