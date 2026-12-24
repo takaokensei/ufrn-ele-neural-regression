@@ -14,7 +14,7 @@
 ```
 ufrn-ele-neural-regression/
 │
-├── README.md                    ✅ Documentação completa com Git Log simulado
+├── README.md                    ✅ Pergunta, resultado, limites e como rodar
 ├── requirements.txt             ✅ Dependências do projeto
 ├── .gitignore                   ✅ Arquivos a ignorar
 ├── PROJETO_COMPLETO.md          ✅ Este arquivo (guia de uso)
@@ -98,7 +98,7 @@ pdflatex relatorio_final.tex
 **Arquivos de Configuração:**
 - `requirements.txt` - Dependências Python (PyTorch, pandas, sklearn, etc.)
 - `.gitignore` - Padrões de arquivos a ignorar
-- `README.md` - Documentação completa com histórico de commits simulado
+- `README.md` - Pergunta, resultado, limites e como rodar
 
 **Módulos Python (src/):**
 - `dataset.py` - Carregamento robusto do Boston Housing Dataset
@@ -142,7 +142,7 @@ pdflatex relatorio_final.tex
 **32 Células Organizadas em 12 Seções:**
 
 1. **Imports e Reprodutibilidade** - Seeds fixadas (42)
-2. **Carregamento de Dados** - Download da URL original com fallback
+2. **Carregamento de Dados** - Download da URL original, com uma segunda fonte de reserva
 3. **PyTorch Dataset e Modelo** - Classes BostonDataset e MLP
 4. **Funções de Treino** - train_epoch, validate_epoch, EarlyStopping
 5. **Visualização** - plot_learning_curves, plot_predictions, plot_kfold_results
@@ -225,7 +225,7 @@ Após executar o notebook, você terá:
 ## 🔧 TROUBLESHOOTING
 
 ### Problema: Erro ao carregar dataset da URL
-**Solução:** O código já possui fallback automático que gera dados simulados.
+**Solução:** O código tenta uma segunda fonte. Se nenhuma responder, ele para com um erro que mostra o motivo.
 
 ### Problema: CUDA not available
 **Solução:** O código detecta automaticamente e usa CPU. Para usar GPU:
